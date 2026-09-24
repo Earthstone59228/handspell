@@ -1,14 +1,14 @@
 # Privacy notice
 
-Dated 2026-09-22. Handspell is a student hackathon project (Next Gen), not a company product.
+Dated 2026-09-24. Handspell is a student hackathon project (Next Gen), not a company product.
 
 ## Short version
 
 Handspell reads your camera to find your hand on the screen and tell you which letter you signed.
 That happens entirely on your phone: camera frames are never saved, never turned into a photo or
 video file, and never sent anywhere. The app has no accounts, no analytics and no crash reporting.
-Your practice progress (letter counts, story steps, speed-run results, streaks) is saved only on
-your phone, and you can delete all of it from Settings. If the optional **Improve recognition**
+Your practice progress (alphabet checkmarks, camera letter counts, story steps, speed-run results,
+streaks) is saved only on your phone, and you can delete all of it from Settings. If the optional **Improve recognition**
 feature is enabled in a later app update, its local calibration measurements will be disclosed and
 deletable in Settings before recording begins. The only network connection the app makes is
 to RevenueCat, to check whether you have Pro — and every purchase shown in demo builds runs through
@@ -31,19 +31,21 @@ network in the first place — it is a local computation on the phone's processo
 The one exception is a debug-only capture screen used by the development team to record their own
 practice sessions for building the letter classifier. It does not exist in the version of the app you
 install or that judges see (`assembleRelease` does not include it), and it only writes to the phone
-that's running it, pulled off by a teammate over a USB cable — never automatically and never to us.
+that's running it, and a teammate moves the files off it by hand (a USB cable, or the phone's share sheet) — never automatically and never to us.
 
 ## What is stored on your phone, and how to delete it
 
-The app keeps one small file of your progress: how many times you have practised each letter, which
-story steps you have finished, up to your last 50 speed-run results, your current and best streak,
-and whether you have completed onboarding. That's it — no photos, no video, no raw landmark data.
+The native app keeps one small file of camera drill counts, story steps, up to your last 50 speed-run
+results, streaks, and whether you completed onboarding. The embedded Alphabet screen separately
+keeps self-reported checkmarks and its streak in WebView local storage on this phone. An Alphabet
+checkmark does not mean the camera recognized a sign. Neither store contains photos, video, or raw
+landmark data.
 The backend foundation for the optional **Improve recognition** feature is not exposed in this build.
 When it is exposed, it will separately keep up to 24 normalized 66-number handshape measurements for
 each letter the user deliberately saves. They are derived locally from a held camera sample; they are
 not photos, video, raw landmarks, a signer name, or a capture history, and they never leave the phone.
 
-To delete progress, go to **Settings → Delete all data**. The optional calibration feature is not
+To delete both progress stores, go to **Settings → Delete practice data**. The optional calibration feature is not
 currently exposed. When enabled, it will offer deletion for one letter or all saved calibration in
 **Settings → Improve recognition**; those actions will remove the corresponding local data
 immediately.
@@ -75,22 +77,19 @@ charged and no real money changes hands. The paywall and Settings both say so in
   work at all.
 - **Internet** — only for the RevenueCat entitlement check described above. The app does not use it
   for anything else: no ads, no analytics, no content downloads (lesson content ships inside the app).
+- **Vibration** — a very light haptic tick when you drag along the alphabet scrubber or mark a letter
+  complete. It never asks you anything and collects nothing.
 
 The app asks for nothing else: no microphone, no location, no contacts, no storage access, no
 accounts.
 
 ## Children
 
-Handspell is not directed at children under 13. It collects no personal data from anyone, regardless
-of age — there is no account, no name, no email, and nothing identifying is ever sent off the device
-except the anonymous entitlement check described above.
+Handspell is not directed at children under 13. It has no account and does not ask for a name or
+email. RevenueCat receives the anonymous app user ID, device and purchase information described
+above to check Pro access; camera frames and practice progress stay on this phone.
 
 ## Changes to this notice
 
 If what the app collects or where data goes changes, this notice will be updated and dated at the
 top. There is no mailing list or notification system to announce changes; check back here.
-
-## Contact
-
-Questions about this notice or your data: [contact email — team to fill before submission]. Handspell
-is built by a student team for a hackathon; there is no company behind it.
