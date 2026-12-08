@@ -7,7 +7,7 @@ on:
 
 jobs:
   android:
-    # Pinned: android-actions/setup-android@v3 fails on ubuntu-latest (26.04), where `sdkmanager tools` finds no package.
+    # Pinned so the SDK and tooling on the runner image do not change underneath the build.
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -20,7 +20,12 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - uses: android-actions/setup-android@v3
+      # android-actions/setup-android@v3 is not used: it runs `sdkmanager tools`, a package that no longer exists, and
+      # fails on every runner image. The image already ships the Android SDK; Gradle downloads the platform it needs
+      # once the licences are accepted.
+      - name: Accept Android SDK licences
+        run: yes | sdkmanager --licenses > /dev/null || true
+        working-directory: .
 
       - uses: gradle/actions/setup-gradle@v4
 
