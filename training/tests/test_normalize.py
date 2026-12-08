@@ -47,11 +47,32 @@ def test_golden_cases(case: dict) -> None:
         np.testing.assert_allclose(result.astype(np.float64), expected, atol=_ABS_TOL)
 
 
+def _assert_json_close(actual: object, expected: object, path: str = "$") -> None:
+    """Same structure and values, with numbers equal to within _ABS_TOL.
+
+    Byte equality is not portable: the near-zero residues (around 1e-17) that
+    floating-point maths leaves behind differ between Windows and Linux, so a
+    fixture generated on one machine never matched the other."""
+    if isinstance(expected, dict):
+        assert isinstance(actual, dict) and actual.keys() == expected.keys(), path
+        for key, value in expected.items():
+            _assert_json_close(actual[key], value, f"{path}.{key}")
+    elif isinstance(expected, list):
+        assert isinstance(actual, list) and len(actual) == len(expected), path
+        for index, (got, want) in enumerate(zip(actual, expected)):
+            _assert_json_close(got, want, f"{path}[{index}]")
+    elif isinstance(expected, (int, float)) and not isinstance(expected, bool):
+        assert isinstance(actual, (int, float)) and not isinstance(actual, bool), path
+        assert abs(actual - expected) <= _ABS_TOL, f"{path}: {actual} != {expected}"
+    else:
+        assert actual == expected, path
+
+
 def test_golden_is_fresh() -> None:
-    """Regenerating the golden cases in memory must equal the committed file
-    byte-for-byte. If this fails, normalize.py changed behaviour and nobody
-    ran `python -m handspell.golden` to update the fixture."""
-    assert golden_json_text() == _GOLDEN_PATH.read_text()
+    """Regenerating the golden cases in memory must match the committed file
+    (numbers to within _ABS_TOL). If this fails, normalize.py changed behaviour
+    and nobody ran `python -m handspell.golden` to update the fixture."""
+    _assert_json_close(json.loads(golden_json_text()), json.loads(_GOLDEN_PATH.read_text()))
 
 
 def _flat_hand(seed: int = 0) -> np.ndarray:
