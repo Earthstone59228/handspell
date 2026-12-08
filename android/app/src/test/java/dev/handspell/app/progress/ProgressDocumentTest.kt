@@ -78,20 +78,20 @@ class ProgressDocumentTest {
     }
 
     @Test fun `a second damaged document is kept in the latest slot, not lost`() {
-        val decision = planProgressWrite("{new damage", "{original damage", { it }, existingLatestBackup = null)
+        val decision = planProgressWrite("{new damage", "{original damage", existingLatestBackup = null) { it }
         assertNull(decision.backup)
         assertEquals("{new damage", decision.latestBackup)
         // The same damaged text is not copied again, and a valid or missing document never touches either slot.
-        assertNull(planProgressWrite("{new damage", "{original damage", { it }, "{new damage").latestBackup)
-        assertNull(planProgressWrite("{original damage", "{original damage", { it }).latestBackup)
-        assertNull(planProgressWrite("""{"schemaVersion":1}""", "{original damage", { it }).latestBackup)
-        assertNull(planProgressWrite(null, "{original damage", { it }).latestBackup)
+        assertNull(planProgressWrite("{new damage", "{original damage", "{new damage") { it }.latestBackup)
+        assertNull(planProgressWrite("{original damage", "{original damage") { it }.latestBackup)
+        assertNull(planProgressWrite("""{"schemaVersion":1}""", "{original damage") { it }.latestBackup)
+        assertNull(planProgressWrite(null, "{original damage") { it }.latestBackup)
     }
 
     @Test fun `a newer-version document is backed up before it is replaced`() {
         val newer = """{"schemaVersion":99,"letters":[]}"""
         assertEquals(newer, planProgressWrite(newer, null) { it }.backup)
-        assertEquals(newer, planProgressWrite(newer, "{old damage", { it }).latestBackup)
+        assertEquals(newer, planProgressWrite(newer, "{old damage") { it }.latestBackup)
     }
 
     @Test fun `streak lapses after a missed day and the next local midnight is found`() {
