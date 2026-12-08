@@ -142,8 +142,9 @@ class DataStoreProgressStore(context: Context) : ProgressStore {
     private suspend fun update(transform: (StoredProgress) -> StoredProgress) {
         store.edit { preferences ->
             val decision = planProgressWrite(
-                preferences[documentKey], preferences[unreadableBackupKey], transform,
+                preferences[documentKey], preferences[unreadableBackupKey],
                 existingLatestBackup = preferences[latestUnreadableBackupKey],
+                transform = transform,
             )
             decision.backup?.let { preferences[unreadableBackupKey] = it }
             decision.latestBackup?.let { preferences[latestUnreadableBackupKey] = it }
@@ -316,8 +317,10 @@ internal data class ProgressWriteDecision(
 internal fun planProgressWrite(
     raw: String?,
     existingBackup: String?,
-    transform: (StoredProgress) -> StoredProgress,
+    // Before `transform` on purpose: a trailing lambda binds to the last parameter, so callers can keep writing
+    // planProgressWrite(raw, backup) { ... }.
     existingLatestBackup: String? = null,
+    transform: (StoredProgress) -> StoredProgress,
 ): ProgressWriteDecision {
     val decoded = decodeProgressDocument(raw)
     val unreadable = decoded == null && raw != null

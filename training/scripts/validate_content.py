@@ -7,7 +7,8 @@ Run with:
 Checks:
   - index.json and every referenced pack parse as JSON and validate against
     docs/schemas/content-pack.schema.json.
-  - Every drill/speed "letter" is one of the 24 static ASL letters (no J, no Z).
+  - Every drill "letter" is A-Z (J and Z are motion letters, shipped as experimental drills); speed-round and
+    story-step letters must be one of the 24 static ASL letters (no J, no Z).
   - Every drill "hintId" (when not null) has a matching entry in
     android/app/src/main/res/values/strings_content.xml.
   - Every storyStep spell step's "letters" array spells its "spellWord" exactly.
@@ -36,6 +37,10 @@ STRINGS_PATH = REPO_ROOT / "android/app/src/main/res/values/strings_content.xml"
 
 STATIC_LETTERS = {chr(c) for c in range(ord("A"), ord("Z") + 1)} - {"J", "Z"}
 assert len(STATIC_LETTERS) == 24
+# J and Z are signed with a movement. The app ships camera drills for them (marked experimental), so drills may use
+# any letter; speed rounds and story steps stay static-only.
+MOTION_LETTERS = {"J", "Z"}
+DRILL_LETTERS = STATIC_LETTERS | MOTION_LETTERS
 
 MAX_DESCRIPTION_LEN = 160
 
@@ -129,8 +134,8 @@ def validate_pack_rules(pack_path: Path, pack: dict, hint_ids: set[str], errors:
 
         if item_type == "drill":
             letter = item.get("letter")
-            if letter not in STATIC_LETTERS:
-                errors.add(f"{pack_path}: drill '{item.get('id')}' has non-static letter {letter!r}")
+            if letter not in DRILL_LETTERS:
+                errors.add(f"{pack_path}: drill '{item.get('id')}' has an unknown letter {letter!r}")
 
             description = item.get("description", "")
             if len(description) > MAX_DESCRIPTION_LEN:
