@@ -7,7 +7,8 @@ on:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
+    # Pinned: android-actions/setup-android@v3 fails on ubuntu-latest (26.04), where `sdkmanager tools` finds no package.
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: android

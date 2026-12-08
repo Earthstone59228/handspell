@@ -25,7 +25,7 @@ a few days.
 | `scripts/git-hooks/pre-commit` | Blocks a commit that stages a key, keystore or credential. Enable once with `bash scripts/install-git-hooks.sh`. |
 | `scripts/security-scan.sh --all` | Runs in CI over every tracked file. |
 | Gitleaks (`security.yml`) | Scans the full git history on every push and pull request. |
-| CodeQL (`security.yml`) | Static analysis for Kotlin/Java, Python and JavaScript. |
+| CodeQL (`security.yml`) | Static analysis for Python and JavaScript (Kotlin/Java needs a full Android build, so it is not covered). |
 | Dependency review + Dependabot | Flags vulnerable dependencies on pull requests and opens weekly update pull requests. |
 
 Also recommended in the repository's GitHub settings: turn on **Secret scanning** and **Push protection**
