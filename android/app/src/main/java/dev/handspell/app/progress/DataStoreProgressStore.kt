@@ -7,7 +7,10 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import dev.handspell.app.core.model.Letter
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -80,8 +83,11 @@ class DataStoreProgressStore(context: Context) : ProgressStore {
     private val store = context.applicationContext.progressPreferences
     private val documentKey = stringPreferencesKey("progress_document")
     private val unreadableBackupKey = stringPreferencesKey("unreadable_progress_document_backup")
+    private val latestUnreadableBackupKey = stringPreferencesKey("unreadable_progress_document_backup_latest")
 
-    override val snapshot: Flow<ProgressSnapshot> = store.data.map { preferences ->
+    // Re-evaluated at every local midnight as well as on every write, so a streak that has lapsed shows as lapsed
+    // without waiting for the next practice.
+    override val snapshot: Flow<ProgressSnapshot> = combine(store.data, localDayChanges()) { preferences, _ ->
         val raw = preferences[documentKey]
         val decoded = decode(raw)
         (decoded ?: StoredProgress()).toSnapshot(
@@ -137,8 +143,10 @@ class DataStoreProgressStore(context: Context) : ProgressStore {
         store.edit { preferences ->
             val decision = planProgressWrite(
                 preferences[documentKey], preferences[unreadableBackupKey], transform,
+                existingLatestBackup = preferences[latestUnreadableBackupKey],
             )
             decision.backup?.let { preferences[unreadableBackupKey] = it }
+            decision.latestBackup?.let { preferences[latestUnreadableBackupKey] = it }
             preferences[documentKey] = decision.serialized
         }
     }
@@ -155,10 +163,7 @@ class DataStoreProgressStore(context: Context) : ProgressStore {
         }.toMap(),
         completedStoryStepIds = completedStoryStepIds,
         speedRuns = speedRuns.map { SpeedRunResult(it.roundId, it.completedAt, it.correct, it.durationSeconds) },
-        currentStreakDays = currentStreakDays.takeIf {
-            val today = localPracticeDay(System.currentTimeMillis())
-            lastPracticeDay == today || lastPracticeDay == today - 1
-        } ?: 0,
+        currentStreakDays = liveStreakDays(currentStreakDays, lastPracticeDay, localPracticeDay(System.currentTimeMillis())),
         longestStreakDays = longestStreakDays,
         onboardingCompleted = onboardingCompleted,
         unreadable = unreadable,
@@ -297,17 +302,52 @@ internal fun progressUnreadableFlag(
     raw: String?, decoded: StoredProgress?, backup: String?,
 ): Boolean = (raw != null && decoded == null) || backup != null
 
-internal data class ProgressWriteDecision(val serialized: String, val backup: String?)
+/**
+ * What a write should do about an unreadable stored document. [backup] is the first-ever damaged document and is never
+ * replaced once kept. [latestBackup] is a second, rolling slot for the most recent damaged document that differs from
+ * the first, so a later downgrade or corruption does not silently destroy the user's data.
+ */
+internal data class ProgressWriteDecision(
+    val serialized: String,
+    val backup: String?,
+    val latestBackup: String? = null,
+)
 
 internal fun planProgressWrite(
     raw: String?,
     existingBackup: String?,
     transform: (StoredProgress) -> StoredProgress,
+    existingLatestBackup: String? = null,
 ): ProgressWriteDecision {
     val decoded = decodeProgressDocument(raw)
-    val backup = if (decoded == null && existingBackup == null) raw else null
+    val unreadable = decoded == null && raw != null
+    val backup = if (unreadable && existingBackup == null) raw else null
+    val latestBackup =
+        if (unreadable && existingBackup != null && raw != existingBackup && raw != existingLatestBackup) raw else null
     return ProgressWriteDecision(
         serialized = progressJson.encodeToString(transform(decoded ?: StoredProgress())),
         backup = backup,
+        latestBackup = latestBackup,
     )
+}
+
+/** The streak as it stands today: it lapses once a whole day has passed without practice. */
+internal fun liveStreakDays(stored: Int, lastPracticeDay: Long?, today: Long): Int =
+    if (lastPracticeDay == today || lastPracticeDay == today - 1) stored else 0
+
+/** Milliseconds from [nowMs] until the next local midnight in [zone]; always positive. */
+internal fun millisUntilNextLocalDay(nowMs: Long, zone: TimeZone = TimeZone.getDefault()): Long {
+    val local = nowMs + zone.getOffset(nowMs)
+    return 86_400_000L - Math.floorMod(local, 86_400_000L)
+}
+
+/** Emits once now and again just after every local midnight. */
+internal fun localDayChanges(
+    clock: () -> Long = System::currentTimeMillis,
+    zone: () -> TimeZone = TimeZone::getDefault,
+): Flow<Unit> = flow {
+    while (true) {
+        emit(Unit)
+        delay(millisUntilNextLocalDay(clock(), zone()) + 1_000L)
+    }
 }

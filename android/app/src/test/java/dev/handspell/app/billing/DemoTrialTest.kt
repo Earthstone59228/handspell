@@ -73,6 +73,38 @@ class DemoTrialTest {
         assertEquals(0, inner.purchases)
     }
 
+    @Test fun `winding the clock back does not extend or restart the trial`() {
+        val dispatcher = StandardTestDispatcher()
+        val scope = TestScope(dispatcher)
+        var highWater = 0L
+        var wallClock = 0L
+        val started = MutableStateFlow<Long?>(null)
+        val gate = TrialAwareEntitlementGate(
+            FakeGate(), started, startTrial = { started.value = it },
+            clock = { wallClock }, scope = scope.backgroundScope,
+            loadClockHighWater = { highWater }, saveClockHighWater = { highWater = maxOf(highWater, it) },
+        )
+        scope.runCurrent()
+        scope.backgroundScope.launchStart(gate)
+        scope.runCurrent()
+        assertTrue(gate.demoTrial.value is DemoTrialState.Active)
+
+        // Four days pass on the phone's clock and the trial ends; then the clock is set back to day one.
+        wallClock = 4 * day
+        scope.advanceTimeBy(3 * day + 1)
+        scope.runCurrent()
+        assertTrue(gate.demoTrial.value is DemoTrialState.Ended)
+        wallClock = day
+        val reopened = TrialAwareEntitlementGate(
+            FakeGate(), started, startTrial = { started.value = it },
+            clock = { wallClock }, scope = scope.backgroundScope,
+            loadClockHighWater = { highWater }, saveClockHighWater = { highWater = maxOf(highWater, it) },
+        )
+        scope.runCurrent()
+        assertTrue(reopened.demoTrial.value is DemoTrialState.Ended)
+        assertFalse(reopened.isPro.value)
+    }
+
     private fun kotlinx.coroutines.CoroutineScope.launchStart(gate: EntitlementGate) =
         launch { gate.startDemoTrial() }
 
