@@ -1,0 +1,4 @@
+# CI runs these on Linux; a CR in a shell script breaks it.
+scripts/security-scan.sh text eol=lf
+scripts/install-git-hooks.sh text eol=lf
+scripts/git-hooks/* text eol=lf
