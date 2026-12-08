@@ -49,6 +49,8 @@ class AppContainer(context: Context) {
         },
         trialStartedAt = appPreferencesStore.demoTrialStartedAt,
         startTrial = appPreferencesStore::setDemoTrialStartedAt,
+        loadClockHighWater = appPreferencesStore::demoTrialClockHighWater,
+        saveClockHighWater = appPreferencesStore::raiseDemoTrialClockHighWater,
     )
 
     private val classifierLoad = try {
