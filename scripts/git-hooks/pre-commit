@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Blocks a commit that stages a key, keystore or credential. Install with scripts/install-git-hooks.sh
+root="$(git rev-parse --show-toplevel)"
+exec bash "$root/scripts/security-scan.sh"

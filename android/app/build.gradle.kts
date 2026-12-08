@@ -23,6 +23,16 @@ val revenueCatApiKey: String = localProperties.getProperty("revenuecat.apiKey", 
 val releaseRevenueCatApiKey: String = localProperties.getProperty("revenuecat.releaseApiKey", "").ifBlank { revenueCatApiKey }
     .takeUnless { it.startsWith("test_") }.orEmpty()
 
+// This key is compiled into the APK, so only a *public* SDK key may ever be used. A RevenueCat secret key ("sk_") would
+// hand anyone who unpacks the app full access to the account; an Apple key ("appl_") does not belong in an Android app.
+// Fail the build rather than ship either.
+listOf("revenuecat.apiKey" to revenueCatApiKey, "revenuecat.releaseApiKey" to localProperties.getProperty("revenuecat.releaseApiKey", ""))
+    .forEach { (name, value) ->
+        require(!value.startsWith("sk_") && !value.startsWith("appl_")) {
+            "$name in local.properties is a secret or non-Android key. Use the public Test Store (test_) or Google Play (goog_) key."
+        }
+    }
+
 android {
     namespace = "dev.handspell.app"
     // compileSdk/targetSdk 37, not 36: the pinned stable AndroidX releases (core-ktx 1.19.0,
