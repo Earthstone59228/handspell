@@ -25,16 +25,28 @@ class TrialAwareEntitlementGate(
     private val startTrial: suspend (Long) -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+    private val loadClockHighWater: suspend () -> Long = { 0L },
+    private val saveClockHighWater: suspend (Long) -> Unit = {},
 ) : EntitlementGate by inner {
+
+    /**
+     * The phone's clock, but never earlier than the latest time this app has already seen, so winding the clock back
+     * cannot extend a running trial or bring an ended one back to life. The high-water mark only ever rises.
+     */
+    private suspend fun trustedNow(): Long {
+        val now = maxOf(clock(), loadClockHighWater())
+        saveClockHighWater(now)
+        return now
+    }
 
     override val demoTrial: StateFlow<DemoTrialState> = trialStartedAt.flatMapLatest { started ->
         flow {
-            val state = demoTrialState(started, clock())
+            val state = demoTrialState(started, trustedNow())
             emit(state)
             // Re-evaluate at the moment it ends, so Pro locks again without a restart.
             if (state is DemoTrialState.Active) {
-                delay((state.endsAtMs - clock()).coerceAtLeast(0))
-                emit(demoTrialState(started, clock()))
+                delay((state.endsAtMs - trustedNow()).coerceAtLeast(0))
+                emit(demoTrialState(started, trustedNow()))
             }
         }
     }.stateIn(scope, SharingStarted.Eagerly, DemoTrialState.NotStarted)
@@ -48,7 +60,7 @@ class TrialAwareEntitlementGate(
     }.stateIn(scope, SharingStarted.Eagerly, inner.status.value)
 
     override suspend fun startDemoTrial() {
-        if (canStartDemoTrial(demoTrial.value)) startTrial(clock())
+        if (canStartDemoTrial(demoTrial.value)) startTrial(trustedNow())
     }
 
     override suspend fun purchase(packageId: String, activity: Activity): PurchaseResult = inner.purchase(packageId, activity)

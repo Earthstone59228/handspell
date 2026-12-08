@@ -77,6 +77,34 @@ class ProgressDocumentTest {
         assertNotNull(decodeProgressDocument(decision.serialized))
     }
 
+    @Test fun `a second damaged document is kept in the latest slot, not lost`() {
+        val decision = planProgressWrite("{new damage", "{original damage", { it }, existingLatestBackup = null)
+        assertNull(decision.backup)
+        assertEquals("{new damage", decision.latestBackup)
+        // The same damaged text is not copied again, and a valid or missing document never touches either slot.
+        assertNull(planProgressWrite("{new damage", "{original damage", { it }, "{new damage").latestBackup)
+        assertNull(planProgressWrite("{original damage", "{original damage", { it }).latestBackup)
+        assertNull(planProgressWrite("""{"schemaVersion":1}""", "{original damage", { it }).latestBackup)
+        assertNull(planProgressWrite(null, "{original damage", { it }).latestBackup)
+    }
+
+    @Test fun `a newer-version document is backed up before it is replaced`() {
+        val newer = """{"schemaVersion":99,"letters":[]}"""
+        assertEquals(newer, planProgressWrite(newer, null) { it }.backup)
+        assertEquals(newer, planProgressWrite(newer, "{old damage", { it }).latestBackup)
+    }
+
+    @Test fun `streak lapses after a missed day and the next local midnight is found`() {
+        assertEquals(4, liveStreakDays(4, lastPracticeDay = 10, today = 10))
+        assertEquals(4, liveStreakDays(4, lastPracticeDay = 10, today = 11))
+        assertEquals(0, liveStreakDays(4, lastPracticeDay = 10, today = 12))
+        assertEquals(0, liveStreakDays(4, lastPracticeDay = null, today = 12))
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        assertEquals(86_400_000L, millisUntilNextLocalDay(0L, utc))
+        assertEquals(1L, millisUntilNextLocalDay(86_400_000L - 1, utc))
+        assertEquals(60_000L, millisUntilNextLocalDay(2 * 86_400_000L - 60_000L, utc))
+    }
+
     @Test fun `valid document writes normally without backup`() {
         val decision = planProgressWrite("""{"schemaVersion":1,"letters":[]}""", null) {
             it.copy(currentStreakDays = 2)
