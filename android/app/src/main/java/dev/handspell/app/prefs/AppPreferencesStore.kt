@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -20,6 +21,13 @@ interface AppPreferencesStore {
     /** When the demo trial was started (epoch ms), or null if never. Kept by "Delete practice data". */
     val demoTrialStartedAt: kotlinx.coroutines.flow.Flow<Long?> get() = kotlinx.coroutines.flow.flowOf(null)
     suspend fun setDemoTrialStartedAt(timeMs: Long) {}
+
+    /**
+     * The latest wall-clock time this app has ever seen (epoch ms). The demo trial never runs against an earlier time,
+     * so setting the phone's clock back does not extend or restart it.
+     */
+    suspend fun demoTrialClockHighWater(): Long = 0L
+    suspend fun raiseDemoTrialClockHighWater(timeMs: Long) {}
 
     /** Daily streak reminder: off by default; evening unless changed. */
     val reminderEnabled: kotlinx.coroutines.flow.Flow<Boolean> get() = kotlinx.coroutines.flow.flowOf(false)
@@ -45,6 +53,7 @@ internal fun readReminderSlot(preferences: Preferences): dev.handspell.app.remin
 
 internal val proRewardLineKey = androidx.datastore.preferences.core.longPreferencesKey("pro_reward_line_day")
 internal val demoTrialKey = androidx.datastore.preferences.core.longPreferencesKey("demo_trial_started_at")
+internal val demoTrialClockHighWaterKey = androidx.datastore.preferences.core.longPreferencesKey("demo_trial_clock_high_water")
 
 /** Saved Theme; anything unknown (or nothing) is System. */
 internal fun readThemeMode(preferences: Preferences): ThemeMode =
@@ -66,6 +75,13 @@ class DataStoreAppPreferencesStore(context: Context) : AppPreferencesStore {
 
     override suspend fun setDemoTrialStartedAt(timeMs: Long) {
         store.edit { if (it[demoTrialKey] == null) it[demoTrialKey] = timeMs }
+    }
+
+    override suspend fun demoTrialClockHighWater(): Long =
+        store.data.first()[demoTrialClockHighWaterKey] ?: 0L
+
+    override suspend fun raiseDemoTrialClockHighWater(timeMs: Long) {
+        store.edit { if (timeMs > (it[demoTrialClockHighWaterKey] ?: 0L)) it[demoTrialClockHighWaterKey] = timeMs }
     }
 
     override val reminderEnabled: Flow<Boolean> = store.data.map(::readReminderEnabled)
